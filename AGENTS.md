@@ -105,3 +105,79 @@ TV_HOST=<tv-ip> ./uninstall.sh
 - Package names: `com.zaru.os` (Home + Ambient), `com.zaru.tonight`.
 - Tonight's built-in services (colours, packages, links): `tonight/app/src/main/java/com/zaru/tonight/Services.java`; the picker: `tools/services.py`.
 - Home's settings: `home/app/src/main/res/values/config.xml`. Rebuild with `./install.sh --home-only`.
+
+# Changing this repo's code
+
+The part above is for agents helping someone install Zaru OS. This part is for agents changing the code. It adds to the rules above; rule 1 (never commit, print or log a key) applies here too.
+
+The rules come from these places, and this part never loosens them:
+
+- **The part of this file above**: installing Zaru OS for someone, step by step, and its key rules.
+- `README.md` and `MERGE.md`: what Zaru OS is and how the two launchers were merged.
+
+Words such as orchestrator, checkpoint and definition of done are explained in [docs/agent-playbook.md](docs/agent-playbook.md). The playbook also says which practices need a tool or setting that this repo doesn't have yet.
+
+## Build and test
+
+Found in `install.sh`, `home/build-and-install.sh`, `README.md` and the Gradle projects in `home/` and `tonight/`. None of these was run when this file was written (2026-12-21), so each is **not verified** until someone runs it and notes the result.
+
+| What | Folder | Command |
+|---|---|---|
+| Home and Ambient, release build | `home/` | `./gradlew assembleRelease` |
+| Home unit tests (standard Gradle task; not written in the repo's docs) | `home/` | `./gradlew test` |
+| Build and install on a TV | `home/` | `TV_HOST=<tv ip> ./build-and-install.sh` |
+| Full installer | root | `./install.sh` |
+| Jarvis relay secrets (Cloudflare; changes the live relay) | `jarvis/relay/` | `npx wrangler@4 secret put SKILL_ID` |
+
+- The install scripts need a TV with adb debugging on, the Android SDK and Java 17.
+- There is no CI workflow.
+
+## Safeguards
+
+- **Keys** go only in `tonight/secrets.properties` (gitignored), as rule 1 above says.
+- **The TV.** adb commands change a real TV's settings and launcher. Run them only on the owner's TV with the owner's go-ahead.
+- **The Jarvis relay** in `jarvis/relay/` is a Cloudflare Worker. Deploying it or setting its secrets changes a live service.
+- **`tvx-mod/`** layers onto another launcher. Don't commit that app or its decoded code (`tvx-mod/README.md`).
+- **Releases** (APKs people download) are the owner's call.
+- **Ask the owner first** before you:
+  - run adb against a TV
+  - deploy the Jarvis relay or set its secrets
+  - publish an APK
+  - push to `main` or merge into it
+  - deploy, or change hosting settings, environment variables or domains
+  - change CI, hooks or tool settings
+  - force-push or delete a branch.
+
+## Delegating
+
+- **Delegate** independent work that touches different files and can be checked on its own, such as:
+  - Home (`home/`) next to Tonight (`tonight/`)
+  - new unit tests for existing logic
+  - research while you build.
+- **Brief each helper:** its branch, the files it may touch, the commands to run, and what to report.
+- **Review:** have a second agent review the diff of anything that touches focus handling, the remote keys, or anything that changes system settings over adb.
+- **Do it yourself** when the job is:
+  - a small fix or a lookup
+  - focus and remote-key handling, which every screen depends on
+  - the final check of a claim you are about to make.
+
+## Checkpoints (before compaction, a handoff, or a long step)
+
+1. Commit the working state on your own branch (never `main`). The message says what works and what doesn't. Push when the session allows it.
+2. Write down:
+   - what changed
+   - the commands you ran and their results
+   - decisions and the reasons for them
+   - what's left and any open questions.
+
+   Put the note in the commit message, or in `docs/agent-notes/<task>.md` if it needs more than a few lines.
+3. Keep scratch output (APKs, screenshots, adb logs) out of git. Say where it is if the next session needs it.
+
+## Before saying "done"
+
+- Run the checks that cover what you changed. Report each one as passed, failed (with the output) or not run (with the reason). A check you couldn't run is "not verified", never "passed".
+- **Home:** `./gradlew test` and `./gradlew assembleRelease` in `home/`.
+- **Tonight:** a Gradle build in `tonight/`.
+- **On the TV:** focus, the Home button and the remote keys tried, or "not verified on a TV".
+- Read your own diff as a reviewer would. Make sure no secret, `.env` file, private data or scratch output is staged.
+- Update any docs the change makes wrong: `README.md`, the install part of this file, `MERGE.md`.
